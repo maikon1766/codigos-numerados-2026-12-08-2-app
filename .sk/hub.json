@@ -1,0 +1,82 @@
+{
+  "titulo": "codigos-numerados-2026-12-08 (2)",
+  "arquivo": "hub.html",
+  "itens": [
+    {
+      "path": "1.html",
+      "nome": "🧪 Laboratório HTML",
+      "desc": "",
+      "on": false,
+      "icone": "icons/icon-192.png",
+      "emoji": "💻"
+    },
+    {
+      "path": "2.html",
+      "nome": "🧹 Faxina SK",
+      "desc": "",
+      "on": false,
+      "icone": "icons/icon-192.png",
+      "emoji": "💻"
+    },
+    {
+      "path": "3.html",
+      "nome": "Restaurador Universal",
+      "desc": "",
+      "on": false,
+      "icone": "icons/icon-192.png",
+      "emoji": "🏦"
+    },
+    {
+      "path": "4.html",
+      "nome": "Comparador de Versões",
+      "desc": "",
+      "on": false,
+      "icone": "icons/icon-192.png",
+      "emoji": "💼"
+    },
+    {
+      "path": "5.html",
+      "nome": "Laboratório HTML",
+      "desc": "",
+      "on": false,
+      "icone": "icons/icon-192.png",
+      "emoji": "📚"
+    },
+    {
+      "path": "6.html",
+      "nome": "Comparador Jurídico Profissional v2.0",
+      "desc": "",
+      "on": false,
+      "icone": "icons/icon-192.png",
+      "emoji": "🔌"
+    },
+    {
+      "path": "7.html",
+      "nome": "Laboratório: mudar e desmontar",
+      "desc": "",
+      "on": false,
+      "icone": "icons/icon-192.png",
+      "emoji": "🔌"
+    },
+    {
+      "path": "8.html",
+      "nome": "Corretor de Tela — Anti-Esticamento",
+      "desc": "",
+      "on": false,
+      "icone": "icons/icon-192.png",
+      "emoji": "📂"
+    },
+    {
+      "path": "index.html",
+      "nome": "Maikon Caldeira — Aplicativos",
+      "desc": "",
+      "on": true,
+      "icone": "icons/icon.svg",
+      "emoji": "📖"
+    }
+  ],
+  "sub": "",
+  "logo": "",
+  "tema": "dourado",
+  "links": []
+}

@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script id="sem-cache">if("serviceWorker"in navigator)navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})}).catch(function(){});if(window.caches)caches.keys().then(function(k){k.forEach(function(n){caches.delete(n)})}).catch(function(){});</script>
+<style id="tela-firme">html,body{overscroll-behavior:none}</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Corretor de Tela — Anti-Esticamento</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #1a1a2e; color: #eee; padding: 16px; min-height: 100vh; }
+  h1 { text-align: center; color: #a78bfa; margin-bottom: 4px; font-size: 1.3rem; }
+  .sub { text-align: center; color: #888; font-size: 0.78rem; margin-bottom: 16px; }
+  .card { background: #16213e; border-radius: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid #2d2d5e; }
+  label { display: block; margin-bottom: 6px; color: #a78bfa; font-size: 0.85rem; font-weight: bold; }
+
+  #zonasoltar {
+    border: 2px dashed #a78bfa; border-radius: 12px;
+    padding: 30px; text-align: center; cursor: pointer;
+    transition: all 0.2s; background: #0f0f23; margin-bottom: 12px;
+  }
+  #zonasoltar.arrastando { border-color: #4ade80; background: #14532d22; }
+  #zonasoltar .icone { font-size: 2.5rem; margin-bottom: 8px; }
+  #zonasoltar p { color: #888; font-size: 0.85rem; }
+  #inputArq { display: none; }
+
+  .log-item {
+    padding: 6px 10px; border-radius: 6px; margin-bottom: 5px;
+    font-size: 0.82rem; font-family: monospace;
+  }
+  .log-ok      { background: #14532d44; color: #4ade80; border-left: 3px solid #4ade80; }
+  .log-corrigido { background: #7c3aed22; color: #a78bfa; border-left: 3px solid #a78bfa; }
+  .log-aviso   { background: #92400e44; color: #fbbf24; border-left: 3px solid #fbbf24; }
+  .log-info    { background: #1e293b;   color: #94a3b8; border-left: 3px solid #334155; }
+
+  button.btn-principal {
+    width: 100%; padding: 12px; border-radius: 8px; border: none;
+    font-size: 1rem; font-weight: bold; cursor: pointer;
+    background: #a78bfa; color: #fff; margin-top: 8px; transition: opacity 0.2s;
+  }
+  button.btn-principal:hover { opacity: 0.85; }
+  button.btn-secundario {
+    width: 100%; padding: 10px; border-radius: 8px; border: none;
+    font-size: 0.9rem; font-weight: bold; cursor: pointer;
+    background: #22d3ee; color: #000; margin-top: 6px;
+  }
+  button.btn-verde {
+    width: 100%; padding: 10px; border-radius: 8px; border: none;
+    font-size: 0.9rem; font-weight: bold; cursor: pointer;
+    background: #4ade80; color: #000; margin-top: 6px;
+  }
+
+  .opcoes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .opcao-item { display: flex; align-items: center; gap: 8px; font-size: 0.83rem; }
+  .opcao-item input[type=checkbox] { width: 16px; height: 16px; accent-color: #a78bfa; }
+
+  #areaLog { max-height: 350px; overflow-y: auto; margin-top: 10px; }
+  #statusMsg { margin-top: 8px; font-size: 0.85rem; min-height: 20px; }
+
+  .resumo-box {
+    background: #0f0f23; border-radius: 8px; padding: 12px;
+    margin-top: 10px; font-size: 0.82rem; display: none;
+  }
+  .resumo-linha { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #2d2d5e; }
+  .resumo-linha:last-child { border-bottom: none; }
+  .num-ok { color: #4ade80; font-weight: bold; }
+  .num-fix { color: #a78bfa; font-weight: bold; }
+  .num-av  { color: #fbbf24; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>🔧 Corretor Anti-Esticamento</h1>
+<div class="sub">Detecta e corrige automaticamente problemas de zoom e tela no PWA/APK</div>
+
+<!-- ENTRADA -->
+<div class="card">
+  <label>📂 Solte o arquivo HTML aqui</label>
+  <div id="zonasoltar" onclick="document.getElementById('inputArq').click()">
+    <div class="icone">📄</div>
+    <p><strong>Clique</strong> ou arraste um arquivo HTML</p>
+    <p style="margin-top:4px;font-size:0.75rem">Também aceita ZIP (analisa o index.html)</p>
+  </div>
+  <input type="file" id="inputArq" accept=".html,.htm,.zip" onchange="carregarArquivo(this.files[0])">
+  <div id="statusMsg"></div>
+</div>
+
+<!-- OPÇÕES -->
+<div class="card">
+  <label>⚙️ O que corrigir automaticamente</label>
+  <div class="opcoes-grid">
+    <div class="opcao-item">
+      <input type="checkbox" id="optViewport" checked>
+      <span>Corrigir meta viewport</span>
+    </div>
+    <div class="opcao-item">
+      <input type="checkbox" id="optTextSize" checked>
+      <span>Corrigir font-size iOS</span>
+    </div>
+    <div class="opcao-item">
+      <input type="checkbox" id="optTouchAction" checked>
+      <span>Corrigir touch-action</span>
+    </div>
+    <div class="opcao-item">
+      <input type="checkbox" id="optOverflow" checked>
+      <span>Corrigir overflow body/html</span>
+    </div>
+    <div class="opcao-item">
+      <input type="checkbox" id="optUserSelect" checked>
+      <span>Evitar seleção acidental</span>
+    </div>
+    <div class="opcao-item">
+      <input type="checkbox" id="optCapacitor" checked>
+      <span>Adicionar dicas Capacitor</span>
+    </div>
+    <div class="opcao-item">
+      <input type="checkbox" id="optScroll" checked>
+      <span>Corrigir scroll travado</span>
+    </div>
+    <div class="opcao-item">
+      <input type="checkbox" id="optPWA" checked>
+      <span>Adicionar meta PWA</span>
+    </div>
+  </div>
+</div>
+
+<!-- AÇÕES -->
+<div class="card">
+  <button class="btn-principal" onclick="analisarECorrigir()">🔍 Analisar e Corrigir</button>
+  <button class="btn-secundario" onclick="copiarCorrigido()">📋 Copiar HTML Corrigido</button>
+  <button class="btn-verde" onclick="baixarCorrigido()">💾 Baixar HTML Corrigido</button>
+
+  <!-- RESUMO -->
+  <div class="resumo-box" id="resumoBox">
+    <div class="resumo-linha"><span>✅ Itens já corretos</span><span class="num-ok" id="numOk">0</span></div>
+    <div class="resumo-linha"><span>🔧 Correções aplicadas</span><span class="num-fix" id="numFix">0</span></div>
+    <div class="resumo-linha"><span>⚠️ Avisos (verificar manualmente)</span><span class="num-av" id="numAv">0</span></div>
+  </div>
+
+  <!-- LOG -->
+  <div id="areaLog"></div>
+</div>
+
+<script>
+// =============================================
+// ESTADO
+// =============================================
+let htmlOriginal  = '';
+let htmlCorrigido = '';
+let nomeArquivo   = 'corrigido.html';
+
+// =============================================
+// CARREGAR ARQUIVO
+// =============================================
+function carregarArquivo(file) {
+  if (!file) return;
+  nomeArquivo = file.name.replace(/\.html?$/i, '_corrigido.html');
+
+  if (file.name.endsWith('.zip')) {
+    setStatus('⚠️ ZIP: extraia o index.html e envie separado por enquanto', '#fbbf24');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    htmlOriginal = e.target.result;
+    setStatus(`✅ Carregado: ${file.name} (${formatarTamanho(file.size)})`, '#4ade80');
+    limparLog();
+  };
+  reader.onerror = () => setStatus('❌ Erro ao ler arquivo', '#f87171');
+  reader.readAsText(file, 'UTF-8');
+}
+
+// =============================================
+// ANALISAR E CORRIGIR
+// =============================================
+function analisarECorrigir() {
+  if (!htmlOriginal) { setStatus('⚠️ Carregue um arquivo HTML primeiro!', '#f87171'); return; }
+
+  limparLog();
+  let html = htmlOriginal;
+  let cOk = 0, cFix = 0, cAv = 0;
+
+  // ── 1. META VIEWPORT ──────────────────────
+  if (document.getElementById('optViewport').checked) {
+    const viewportRegex = /<meta[^>]+name=["']viewport["'][^>]*>/i;
+    const viewportIdeal = '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">';
+
+    if (viewportRegex.test(html)) {
+      const atual = html.match(viewportRegex)[0];
+      const temMaxScale   = /maximum-scale/i.test(atual);
+      const temUserScalable = /user-scalable/i.test(atual);
+
+      if (temMaxScale && temUserScalable) {
+        log('✅ Meta viewport já tem maximum-scale e user-scalable', 'ok'); cOk++;
+      } else {
+        html = html.replace(viewportRegex, viewportIdeal);
+        log('🔧 Meta viewport corrigido — adicionado maximum-scale=1 e user-scalable=no', 'corrigido'); cFix++;
+      }
+    } else {
+      // Não tem viewport — adiciona
+      if (/<head>/i.test(html)) {
+        html = html.replace(/<head>/i, `<head>\n  ${viewportIdeal}`);
+      } else {
+        html = viewportIdeal + '\n' + html;
+      }
+      log('🔧 Meta viewport adicionado (não existia)', 'corrigido'); cFix++;
+    }
+  }
+
+  // ── 2. TEXT SIZE ADJUST (iOS) ─────────────
+  if (document.getElementById('optTextSize').checked) {
+    if (/-webkit-text-size-adjust/.test(html)) {
+      log('✅ -webkit-text-size-adjust já presente', 'ok'); cOk++;
+    } else {
+      const cssInjetar = `
+  /* Anti-esticamento iOS */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }`;
+      html = injetarNoStyle(html, cssInjetar);
+      log('🔧 -webkit-text-size-adjust: 100% adicionado (evita zoom de fonte no iOS)', 'corrigido'); cFix++;
+    }
+  }
+
+  // ── 3. TOUCH ACTION ──────────────────────
+  if (document.getElementById('optTouchAction').checked) {
+    if (/touch-action\s*:\s*manipulation/.test(html)) {
+      log('✅ touch-action: manipulation já presente', 'ok'); cOk++;
+    } else {
+      const cssInjetar = `
+  /* Evita zoom por toque duplo */
+  * { touch-action: manipulation; }`;
+      html = injetarNoStyle(html, cssInjetar);
+      log('🔧 touch-action: manipulation adicionado em * (evita zoom por duplo toque)', 'corrigido'); cFix++;
+    }
+  }
+
+  // ── 4. OVERFLOW BODY/HTML ─────────────────
+  if (document.getElementById('optOverflow').checked) {
+    if (/html\s*,?\s*body\s*\{[^}]*overflow/.test(html) || /body\s*\{[^}]*overflow/.test(html)) {
+      log('✅ overflow já configurado em body/html', 'ok'); cOk++;
+    } else {
+      const cssInjetar = `
+  /* Evita scroll horizontal e esticamento */
+  html, body {
+    overflow-x: hidden;
+    max-width: 100%;
+    width: 100%;
+  }`;
+      html = injetarNoStyle(html, cssInjetar);
+      log('🔧 overflow-x: hidden adicionado em html e body', 'corrigido'); cFix++;
+    }
+  }
+
+  // ── 5. USER SELECT ────────────────────────
+  if (document.getElementById('optUserSelect').checked) {
+    if (/-webkit-user-select/.test(html) || /user-select\s*:\s*none/.test(html)) {
+      log('✅ user-select já configurado', 'ok'); cOk++;
+    } else {
+      const cssInjetar = `
+  /* Evita seleção acidental de texto em app */
+  body { -webkit-user-select: none; user-select: none; }
+  input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }`;
+      html = injetarNoStyle(html, cssInjetar);
+      log('🔧 user-select: none adicionado (mantém seleção em inputs)', 'corrigido'); cFix++;
+    }
+  }
+
+  // ── 6. SCROLL TRAVADO ─────────────────────
+  if (document.getElementById('optScroll').checked) {
+    if (/-webkit-overflow-scrolling/.test(html)) {
+      log('✅ -webkit-overflow-scrolling já presente', 'ok'); cOk++;
+    } else {
+      const cssInjetar = `
+  /* Scroll suave no iOS */
+  .scroll, [class*="scroll"], [class*="list"], [class*="content"] {
+    -webkit-overflow-scrolling: touch;
+    overflow-y: auto;
+  }`;
+      html = injetarNoStyle(html, cssInjetar);
+      log('🔧 -webkit-overflow-scrolling: touch adicionado (scroll suave iOS)', 'corrigido'); cFix++;
+    }
+
+    // Verifica se tem listener de touchmove que bloqueia tudo
+    if (/preventDefault\(\)/.test(html) && /touchmove/i.test(html)) {
+      log('⚠️ AVISO: encontrado touchmove + preventDefault — pode estar travando o scroll! Verifique manualmente.', 'aviso'); cAv++;
+    }
+  }
+
+  // ── 7. META PWA ───────────────────────────
+  if (document.getElementById('optPWA').checked) {
+    const temTheme    = /theme-color/i.test(html);
+    const temAppleMeta = /apple-mobile-web-app/i.test(html);
+
+    if (temTheme && temAppleMeta) {
+      log('✅ Metas PWA (theme-color e apple-mobile) já presentes', 'ok'); cOk++;
+    } else {
+      let metasPWA = '';
+      if (!temTheme) metasPWA += '\n  <meta name="theme-color" content="#1a1a2e">';
+      if (!temAppleMeta) {
+        metasPWA += '\n  <meta name="apple-mobile-web-app-capable" content="yes">';
+        metasPWA += '\n  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">';
+      }
+      if (/<\/head>/i.test(html)) {
+        html = html.replace(/<\/head>/i, `${metasPWA}\n</head>`);
+      }
+      log('🔧 Metas PWA adicionadas (theme-color, apple-mobile-web-app)', 'corrigido'); cFix++;
+    }
+  }
+
+  // ── 8. DICAS CAPACITOR ────────────────────
+  if (document.getElementById('optCapacitor').checked) {
+    if (/capacitor/i.test(html)) {
+      log('✅ Referência ao Capacitor já encontrada no HTML', 'ok'); cOk++;
+
+      // Verifica se tem o listener de backButton
+      if (!/backButton/i.test(html)) {
+        log('⚠️ AVISO: Capacitor detectado mas sem listener de backButton — o botão voltar do Android pode fechar o app abruptamente', 'aviso'); cAv++;
+      }
+    } else {
+      log('ℹ️ Capacitor não detectado neste HTML — pulando dicas específicas', 'info');
+    }
+  }
+
+  // ── 9. VERIFICAÇÕES EXTRAS ────────────────
+
+  // Verifica position: fixed sem width
+  const fixedSemWidth = /position\s*:\s*fixed(?![^}]*width)/g;
+  if (fixedSemWidth.test(html)) {
+    log('⚠️ AVISO: encontrado position:fixed sem width definido — pode causar esticamento em alguns dispositivos', 'aviso'); cAv++;
+  }
+
+  // Verifica 100vw (causa scroll horizontal)
+  if (/:\s*100vw/.test(html)) {
+    log('⚠️ AVISO: encontrado width: 100vw — isso pode causar scroll horizontal no mobile (prefira 100%)', 'aviso'); cAv++;
+  }
+
+  // Verifica height: 100vh em body (pode causar problema no iOS Safari)
+  if (/body[^}]*height\s*:\s*100vh/.test(html) || /html[^}]*height\s*:\s*100vh/.test(html)) {
+    log('⚠️ AVISO: height: 100vh no body/html pode ter comportamento errado no iOS Safari — considere usar 100dvh ou min-height', 'aviso'); cAv++;
+  }
+
+  // Verifica zoom no JS
+  if (/document\.body\.style\.zoom/.test(html)) {
+    log('⚠️ AVISO: encontrado document.body.style.zoom no JS — isso pode causar o esticamento!', 'aviso'); cAv++;
+  }
+
+  // Verifica transform: scale no JS
+  if (/transform.*scale\s*\(/.test(html)) {
+    log('⚠️ AVISO: encontrado transform: scale() — verifique se não está causando o zoom', 'aviso'); cAv++;
+  }
+
+  // ── RESULTADO ─────────────────────────────
+  htmlCorrigido = html;
+
+  document.getElementById('numOk').textContent  = cOk;
+  document.getElementById('numFix').textContent = cFix;
+  document.getElementById('numAv').textContent  = cAv;
+  document.getElementById('resumoBox').style.display = 'block';
+
+  setStatus(`✅ Análise concluída! ${cFix} correção(ões) aplicada(s)`, '#4ade80');
+}
+
+// =============================================
+// INJETAR CSS NO STYLE EXISTENTE OU CRIAR
+// =============================================
+function injetarNoStyle(html, css) {
+  // Tenta injetar no primeiro <style> existente
+  if (/<style>/i.test(html)) {
+    return html.replace(/<style>/i, `<style>${css}`);
+  }
+  // Se não tem <style>, cria antes do </head>
+  if (/<\/head>/i.test(html)) {
+    return html.replace(/<\/head>/i, `<style>${css}\n</style>\n</head>`);
+  }
+  // Se não tem nem </head>, coloca no início
+  return `<style>${css}\n</style>\n` + html;
+}
+
+// =============================================
+// LOG
+// =============================================
+function log(msg, tipo) {
+  const area = document.getElementById('areaLog');
+  const div  = document.createElement('div');
+  div.className = `log-item log-${tipo}`;
+  div.textContent = msg;
+  area.appendChild(div);
+}
+
+function limparLog() {
+  document.getElementById('areaLog').innerHTML = '';
+  document.getElementById('resumoBox').style.display = 'none';
+}
+
+// =============================================
+// COPIAR / BAIXAR
+// =============================================
+function copiarCorrigido() {
+  if (!htmlCorrigido) { setStatus('⚠️ Analise um arquivo primeiro!', '#f87171'); return; }
+  navigator.clipboard.writeText(htmlCorrigido)
+    .then(() => setStatus('📋 HTML corrigido copiado!', '#4ade80'))
+    .catch(() => setStatus('❌ Erro ao copiar', '#f87171'));
+}
+
+function baixarCorrigido() {
+  if (!htmlCorrigido) { setStatus('⚠️ Analise um arquivo primeiro!', '#f87171'); return; }
+  const blob = new Blob([htmlCorrigido], { type: 'text/html' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = nomeArquivo;
+  a.click();
+  URL.revokeObjectURL(url);
+  setStatus('💾 Arquivo corrigido baixado!', '#4ade80');
+}
+
+function setStatus(msg, cor) {
+  document.getElementById('statusMsg').innerHTML = `<span style="color:${cor}">${msg}</span>`;
+}
+
+function formatarTamanho(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024*1024) return `${(bytes/1024).toFixed(1)} KB`;
+  return `${(bytes/1024/1024).toFixed(2)} MB`;
+}
+</script>
+</body>
+</html>
